@@ -3769,22 +3769,57 @@ function resPoss(){ const r = resSport(); return r && r.pronoun ? r.pronoun.poss
    current sport. The team-stats function on the scout site handles
    MaxPreps; the portal only draws what comes back.
 ===================================================================== */
-const TEAM_STATS_URL = LIVE_URL.replace(/\/list-reports$/, '/team-stats');
-/* Codes with a MaxPreps mapping (teamId + sportSeasonId) on the scout
-   side. Add a new sport to the server map and to this list together. */
-const HS_STATS_CODES = new Set(['KNIGHTS26','KNIGHTS26-MBB','KNIGHTS26-WBB','KNIGHTS26-BSB','KNIGHTS26-SB','KNIGHTS26-VB']);
-function hasTeamStats(){ return isHS() && HS_STATS_CODES.has((PROGRAM_CODE || '').toUpperCase()); }
+/* MaxPreps's gatewayweb endpoints are public and CORS-open; the portal
+   pulls team totals and leaderboards directly. Keyed by portal code, each
+   entry is the school's teamId plus a sportSeasonId unique per sport
+   and season. To add a sport: find teamId and sportSeasonId in the
+   __NEXT_DATA__ blob of its MaxPreps stats page and add it here. */
+const HS_STATS_TEAMS = {
+  'KNIGHTS26':     { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'2286cd80-c46d-4739-8dd1-92a67ca8daa7', sport:'Football',         page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/football/stats/' },
+  'KNIGHTS26-MBB': { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'a5dadf08-21fb-4889-bd84-1d0c6816e29a', sport:'Boys Basketball',  page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/basketball/stats/' },
+  'KNIGHTS26-WBB': { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'e3e91f97-0b3e-4627-9b25-52d957e3aad5', sport:'Girls Basketball', page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/basketball/girls/stats/' },
+  'KNIGHTS26-BSB': { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'0e872276-ae3c-4868-8b66-cb53e9727cfb', sport:'Baseball',         page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/baseball/stats/' },
+  'KNIGHTS26-SB':  { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'a6ccb887-0c63-4341-99f6-bb65454b4b99', sport:'Softball',         page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/softball/stats/' },
+  'KNIGHTS26-VB':  { teamId:'75a92b7c-48ae-4645-85d1-6d1d09981413', sportSeasonId:'9f2e0dd1-c299-4f3e-8e0e-744d108b6db7', sport:'Volleyball',       page:'https://www.maxpreps.com/al/tuscaloosa/tuscaloosa-academy-knights/volleyball/stats/' }
+};
+function teamStatsRef(){ return HS_STATS_TEAMS[(PROGRAM_CODE || '').toUpperCase()] || null; }
+function hasTeamStats(){ return isHS() && !!teamStatsRef(); }
+const MP_API = 'https://production.api.maxpreps.com/gatewayweb/react';
 let TEAM_STATS = null;
 let TEAM_STATS_CODE = null;
 let TEAM_STATS_ERR = null;
+/* Leaders come as one row per (athlete, stat); collapse to one entry
+   per athlete with every stat he is ranked in. */
+function foldLeaders(rows){
+  const by = new Map();
+  (rows || []).forEach(function(r){
+    const id = r.athleteId || (r.athleteFirstName + ' ' + r.athleteLastName);
+    const b = by.get(id) || { athleteId:r.athleteId, name:((r.athleteFirstName||'')+' '+(r.athleteLastName||'')).trim(),
+      positions:r.athletePositions || [], classYear:r.athleteClassYear || null, url:r.athleteStatsUrl || '', stats:[] };
+    b.stats.push({ name:r.statName, header:r.statHeader, value:r.statValue, rank:r.currentRank, context:r.contextName, leaderboardUrl:r.leaderboardCanonicalUrl || '' });
+    by.set(id, b);
+  });
+  return [...by.values()];
+}
 async function loadTeamStats(){
   const code = PROGRAM_CODE;
-  if(!code){ TEAM_STATS = null; TEAM_STATS_ERR = 'No program code for this session.'; return; }
+  const ref = teamStatsRef();
+  if(!code || !ref){ TEAM_STATS = null; TEAM_STATS_ERR = 'No MaxPreps mapping for this code.'; return; }
+  const qs = 'teamId=' + encodeURIComponent(ref.teamId) + '&sportSeasonId=' + encodeURIComponent(ref.sportSeasonId);
   try{
-    const res = await fetch(TEAM_STATS_URL + '?code=' + encodeURIComponent(code), { cache:'no-store' });
-    const d = await res.json();
-    if(!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
-    TEAM_STATS = d; TEAM_STATS_CODE = code; TEAM_STATS_ERR = null;
+    const [statsR, leadersR] = await Promise.all([
+      fetch(MP_API + '/team-season-stats/rollup/v1?' + qs).then(r => r.ok ? r.json() : null).catch(function(){ return null; }),
+      fetch(MP_API + '/team-leaderboard-leaders/v2?' + qs).then(r => r.ok ? r.json() : null).catch(function(){ return null; })
+    ]);
+    const stats = statsR && statsR.data, leaders = leadersR && leadersR.data;
+    TEAM_STATS = {
+      code: code, sport: ref.sport, sourceUrl: ref.page,
+      hasStats: !!((stats && stats.groups && stats.groups.length) || (leaders && leaders.athletes && leaders.athletes.length)),
+      groups: stats && stats.groups ? stats.groups : [],
+      leaders: leaders ? foldLeaders(leaders.athletes) : [],
+      updated: new Date().toISOString()
+    };
+    TEAM_STATS_CODE = code; TEAM_STATS_ERR = null;
   }catch(err){
     TEAM_STATS = null; TEAM_STATS_ERR = err.message;
   }
