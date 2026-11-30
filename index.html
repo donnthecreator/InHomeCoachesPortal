@@ -1892,7 +1892,7 @@ function setSport(k){
   SPORT = k || '';
   PROGRAM_CODE = SPORT ? BASE_CODE + '-' + SPORT : BASE_CODE;
   REQUESTED = null; REQUESTED_ERR = null; HS_TAB = 'roster'; REQ_ROLE = '';
-  if(currentView !== 'requested') currentView = 'requested';
+  if(!(currentView === 'resources' && hasParentResources())) currentView = 'requested';
   paintSportName();
   renderCurrentView();
   renderHomeTicker();
@@ -3654,6 +3654,68 @@ const HS_RESOURCES = {
   }
 };
 
+/* Parent resources for the other sports, keyed by the SPORT suffix. A
+   sport with no entry here keeps the Parent Resources tab hidden. Dates
+   from the NCAA 2026-27 DI women's volleyball calendar; a couple of short
+   spring dead windows are left to the official PDF rather than guessed. */
+const HS_SPORT_RESOURCES = {
+  VB: {
+    pronoun: { subj:'she', obj:'her', poss:'her' },
+    calendar: {
+      updated: "NCAA 2026-27 Division I women's volleyball calendar",
+      links: [
+        { label: "NCAA women's volleyball calendar (PDF)", url: 'https://ncaaorg.s3.amazonaws.com/compliance/recruiting/calendar/2026-27/2026-27D1Rec_WVBRecruitingCalendar.pdf' }
+      ],
+      periods: [
+        { when: 'Sep 1 - Nov 30, 2026',  what: 'Contact period', who: 'Division I', means: 'Coaches can watch her play and can meet your family off campus. The open stretch of the fall.' },
+        { when: 'Nov 9 - 12, 2026',      what: 'Dead period',    who: 'Division I', means: 'Signing week. No in-person contact anywhere; calls and texts continue. Signing day was Nov 11.' },
+        { when: 'Dec 1 - Jan 31, 2027',  what: 'Quiet period',   who: 'Division I', means: 'Campus only. Coaches cannot come to you, but your family can go see them.' },
+        { when: 'Dec 17 - Jan 1, 2027',  what: 'Dead period',    who: 'Division I', means: 'Championship and holiday shutdown inside that quiet window. Calls and texts continue.' },
+        { when: 'Feb 1 - Apr 30, 2027',  what: 'Contact period', who: 'Division I', means: 'Coaches back on the road, mostly in club gyms. Club season is where most volleyball evaluation happens.' },
+        { when: 'May 1 - Jun 3, 2027',   what: 'Quiet period',   who: 'Division I', means: 'Campus only while college seasons wrap up and finals run.' }
+      ],
+      notes: [
+        'The clock that matters most: Division I and II coaches cannot call, text or email her before June 15 after her sophomore year. Before that, interest runs through her club or school coach.',
+        'From Aug 1 before her junior year, off-campus meetings and official visits open up (Division I).',
+        'Most volleyball recruiting runs through club ball and video, not the school season. The calendar only says where coaches are allowed to be.',
+        'A few short dead windows sit inside the spring (convention week in early April); the official PDF has the exact days.',
+        'Division III and NAIA coaches are not bound by these periods and can be in touch year round.'
+      ]
+    },
+    camps: {
+      AL: {
+        note: 'Programs closest to home first. Most post winter clinic and summer camp dates on these pages; camps and clinics are where D2, D3 and NAIA interest usually starts.',
+        list: [
+          { school: 'Alabama',            level: 'D1 \u00b7 SEC',      city: 'Tuscaloosa',  url: 'https://rolltide.com/sports/womens-volleyball', last: 'Clinic and camp dates post on the volleyball page' },
+          { school: 'Stillman',           level: 'NAIA',            city: 'Tuscaloosa',  url: 'https://www.google.com/search?q=Stillman+College+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'West Alabama',       level: 'D2 \u00b7 GSC',      city: 'Livingston',  url: 'https://www.google.com/search?q=West+Alabama+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Montevallo',         level: 'D2 \u00b7 GSC',      city: 'Montevallo',  url: 'https://www.google.com/search?q=Montevallo+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Samford',            level: 'D1 \u00b7 SoCon',    city: 'Birmingham',  url: 'https://www.google.com/search?q=Samford+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'UAB',                level: 'D1 \u00b7 American', city: 'Birmingham',  url: 'https://www.google.com/search?q=UAB+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Miles',              level: 'D2 \u00b7 SIAC',     city: 'Fairfield',   url: 'https://www.google.com/search?q=Miles+College+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Auburn Montgomery',  level: 'D2 \u00b7 GSC',      city: 'Montgomery',  url: 'https://www.google.com/search?q=Auburn+Montgomery+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Alabama State',      level: 'D1 \u00b7 SWAC',     city: 'Montgomery',  url: 'https://www.google.com/search?q=Alabama+State+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Auburn',             level: 'D1 \u00b7 SEC',      city: 'Auburn',      url: 'https://auburntigers.com/sports/womens-volleyball', last: 'Clinic and camp dates post on the volleyball page' },
+          { school: 'Jacksonville State', level: 'D1 \u00b7 C-USA',    city: 'Jacksonville', url: 'https://www.google.com/search?q=Jacksonville+State+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'North Alabama',      level: 'D1 \u00b7 ASUN',     city: 'Florence',    url: 'https://www.google.com/search?q=North+Alabama+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'Troy',               level: 'D1 \u00b7 Sun Belt', city: 'Troy',        url: 'https://www.google.com/search?q=Troy+University+volleyball+camp', last: 'Announced on the athletics site' },
+          { school: 'South Alabama',      level: 'D1 \u00b7 Sun Belt', city: 'Mobile',      url: 'https://www.google.com/search?q=South+Alabama+volleyball+camp', last: 'Announced on the athletics site' }
+        ]
+      }
+    }
+  }
+};
+function resSport(){ return SPORT ? HS_SPORT_RESOURCES[SPORT] : null; }
+function hasParentResources(){ return isHS() && (!SPORT || !!resSport()); }
+function resCal(){ const r = resSport(); return r ? r.calendar : HS_RESOURCES.calendar; }
+function resCamps(){
+  const st = ((PROGRAMS[SESSION_CODE] || {}).st || 'CO').toUpperCase();
+  const r = resSport();
+  if(r) return r.camps[st] || r.camps[Object.keys(r.camps)[0]];
+  return HS_RESOURCES.camps[st] || HS_RESOURCES.camps.CO;
+}
+function resPoss(){ const r = resSport(); return r && r.pronoun ? r.pronoun.poss : 'his'; }
+
 function hsCoachName(){
   if(VIEWER && VIEWER.name){
     const parts = String(VIEWER.name).trim().split(/\s+/);
@@ -3672,8 +3734,31 @@ function hsPlaybookUrl(){ return HS_RESOURCES.playbook.base + '?code=' + encodeU
 
 function hsMessage(kind){
   const coach = hsCoachName(), school = hsSchoolShort(), first = hsPlayerFirst();
-  const his = first ? first + "'s" : 'his';
-  const hi = 'Hi, this is ' + coach + ' at ' + school + ' Football. ';
+  const his = first ? first + "'s" : resPoss();
+  const hi = 'Hi, this is ' + coach + ' at ' + school + ' ' + (SPORT ? SPORT_LABELS[SPORT] : 'Football') + '. ';
+  if(kind === 'calendar' && SPORT === 'VB'){
+    const c = resCal();
+    const lines = [
+      hi + 'A quick note on where college coaches are allowed to be in ' + his + ' recruiting right now:',
+      '',
+      '- Dec 1 to Jan 31: quiet period. Campus visits only; Dec 17 to Jan 1 is a full dead period. Calls and texts still happen.',
+      '- Feb 1: contact opens back up, mostly at club tournaments. Club season is where most volleyball evaluation happens.',
+      '- D1 and D2 coaches cannot call or text her directly until June 15 after her sophomore year. D3 and NAIA can be in touch year round.',
+      '',
+      'Official NCAA calendar:',
+      c.links[0].url,
+      '',
+      'Text me back with any questions.'
+    ];
+    return lines.join('\n');
+  }
+  if(kind === 'camps' && SPORT === 'VB'){
+    const set = resCamps();
+    const lines = [hi + 'College camps and clinics are where coaches see ' + (first || 'her') + ' up close, and where D2, D3 and NAIA interest usually starts. The programs near us worth watching:', ''];
+    set.list.forEach(function(k){ lines.push('- ' + k.school + ' (' + k.level.replace(' \u00b7 ', ', ') + '): ' + k.url); });
+    lines.push('', 'Her club schedule does the heavy lifting with D1 programs. The camps at her level matter more than the biggest name.');
+    return lines.join('\n');
+  }
   if(kind === 'calendar'){
     const c = HS_RESOURCES.calendar;
     const now = new Date();
@@ -3726,15 +3811,14 @@ async function hsShare(kind, btn){
 function renderResourcesView(){
   const host = document.getElementById('viewHost');
   if(REQUESTED === null){ loadRequested().then(function(){ if(currentView==='resources') renderCurrentView(); }); }
-  const c = HS_RESOURCES.calendar;
-  const st = ((PROGRAMS[SESSION_CODE] || {}).st || 'CO').toUpperCase();
-  const camps = HS_RESOURCES.camps[st] || HS_RESOURCES.camps.CO;
+  const c = resCal();
+  const camps = resCamps();
   const players = (REQUESTED || []).slice().sort(function(a,b){ return a.prospect.localeCompare(b.prospect); });
   const cur = (document.getElementById('resPlayer') || {}).value || '';
   const picker = '<div class="res-pick"><label for="resPlayer">Sending about</label>'
     + '<select id="resPlayer"><option value="">a player (optional)</option>'
     + players.map(function(x){ return '<option value="' + x.prospectId + '"' + (String(x.prospectId)===cur ? ' selected' : '') + '>' + esc(x.prospect) + (x.classYear ? ' · ' + esc(x.classYear) : '') + '</option>'; }).join('')
-    + '</select><span class="res-pick-note">Puts his name in the message. Your phone’s share sheet opens; you pick the parent and the app.</span></div>';
+    + '</select><span class="res-pick-note">Puts the player\u2019s name in the message. Your phone’s share sheet opens; you pick the parent and the app.</span></div>';
 
   const calCard = '<div class="res-card">'
     + '<div class="res-h"><div><div class="res-k">01</div><h3>Recruiting calendar</h3><div class="res-sub">Where college coaches are allowed to be, in plain language</div></div>'
@@ -3760,7 +3844,7 @@ function renderResourcesView(){
     + '<div class="res-pb-note">Opens unlocked for your families. The code is ' + esc(PROGRAM_CODE || SESSION_CODE) + ' if a parent is asked for one.</div></div>'
     + '</div>';
 
-  host.innerHTML = '<div class="res-wrap">' + picker + calCard + campCard + pbCard
+  host.innerHTML = '<div class="res-wrap">' + picker + calCard + campCard + (SPORT ? '' : pbCard)
     + '<div class="res-foot">Messages go out from your phone, in your name. InHome does not text or email parents on your behalf.</div></div>';
 }
 document.addEventListener('click', function(e){
@@ -4451,6 +4535,7 @@ function renderSidePanel(){
     .forEach(function(b){ b.style.display = isHS() ? 'none' : ''; });
   if(isHS()) document.querySelectorAll('.side-nav[data-view="requested"], .vtab[data-view="requested"]').forEach(function(b){ b.textContent = 'Our Prospects'; });
   document.querySelectorAll('.hs-only').forEach(function(b){ b.style.display = (isHS() && !SPORT) ? '' : 'none'; });
+  document.querySelectorAll('.side-nav[data-view="resources"], .vtab[data-view="resources"]').forEach(function(b){ b.style.display = hasParentResources() ? '' : 'none'; });
   document.querySelectorAll('.hs-req').forEach(function(b){ b.style.display = isHS() ? '' : 'none'; });
   document.querySelectorAll('.col-req').forEach(function(b){ b.style.display = isHS() ? 'none' : ''; });
   if(isHS()) document.querySelectorAll('.coll-only').forEach(function(b){ b.style.display = 'none'; });
