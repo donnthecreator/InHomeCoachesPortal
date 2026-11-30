@@ -3352,7 +3352,9 @@ async function setProspectFlag(btn){
       body: JSON.stringify({ code: PROGRAM_CODE, prospectId: pid, isProspect: want }) });
     const d = await res.json();
     if(!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
-    (REQUESTED || []).forEach(function(x){ if(x.prospectId === pid) x.isProspect = d.isProspect; });
+    /* The database hands ids back as text ("643"), the button carries a
+       number, so compare as strings or the card never flips. */
+    (REQUESTED || []).forEach(function(x){ if(String(x.prospectId) === String(pid)) x.isProspect = !!d.isProspect; });
     renderRequestedView();
   }catch(err){
     btn.disabled = false;
