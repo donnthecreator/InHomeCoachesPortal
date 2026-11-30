@@ -1513,6 +1513,10 @@ const PROGRAMS = {
      photo:"logos/josh-wright.jpg" to WRIGHT26 once his headshot is in /logos. */
   "KNIGHTS26": { name:"Tuscaloosa Academy Knights Football", school:"Tuscaloosa Academy", conf:"AHSAA", st:"AL", p:"#FFC72C", x:"#0B2545", logo:"logos/tuscaloosa-academy.png",
                  tag:"InHome High School", tier:"hs", sports:["MBB","WBB","BSB","SB","VB","TF"] },
+  "LAWSON26": { name:"Tuscaloosa Academy Knights Volleyball", school:"Tuscaloosa Academy", conf:"AHSAA", st:"AL", p:"#FFC72C", x:"#0B2545", logo:"logos/tuscaloosa-academy.png",
+                tag:"InHome High School", tier:"hs", sports:["MBB","WBB","BSB","SB","VB","TF"], sport:"VB",
+                board:"KNIGHTS26", holder:"Kaitlyn Lawson", title:"Head Coach, Volleyball" },
+
   "WRIGHT26": { name:"Tuscaloosa Academy Knights Football", school:"Tuscaloosa Academy", conf:"AHSAA", st:"AL", p:"#FFC72C", x:"#0B2545", logo:"logos/tuscaloosa-academy.png",
                 tag:"InHome High School", tier:"hs", sports:["MBB","WBB","BSB","SB","VB","TF"],
                 board:"KNIGHTS26", holder:"Josh Wright", title:"Head Coach" },
@@ -1899,7 +1903,9 @@ function setSport(k){
 }
 function paintSportName(){
   const el = document.getElementById('coverProg'); if(!el || !BASE_NAME) return;
-  const nm = SPORT ? BASE_NAME.replace(/\s*Football\s*$/i, '') + ' ' + SPORT_LABELS[SPORT] : BASE_NAME;
+  const strip = new RegExp('\\s*(Football|' + Object.values(SPORT_LABELS).join('|').replace(/[&]/g,'\\$&') + ')\\s*$', 'i');
+  const nm = SPORT ? BASE_NAME.replace(strip, '') + ' ' + SPORT_LABELS[SPORT]
+    : (isHS() && SPORTS_AVAIL.length ? BASE_NAME.replace(strip, '') + ' Football' : BASE_NAME);
   const img = el.querySelector('img, span');
   el.innerHTML = (img ? img.outerHTML : '') + esc(nm);
 }
