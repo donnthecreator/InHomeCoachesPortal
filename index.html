@@ -392,6 +392,7 @@
   .res-foot{font-size:11.5px; color:#666; margin-top:6px;}
   @media (max-width:640px){ .res-h{flex-direction:column;} .res-send{width:100%;} .res-when{width:auto; white-space:normal;} }
   .hs-tabs{margin-bottom:14px;}
+  .sport-bar{margin-bottom:8px; flex-wrap:wrap;}
   .hs-pdf{border-color:var(--accent) !important; color:var(--accent) !important;}
   .hsflag{margin-top:8px; width:100%; padding:7px 9px; border-radius:8px; border:1px dashed #3A3A3A;
           background:transparent; color:#9AA0AE; font-size:11.5px; font-weight:700; letter-spacing:.03em; cursor:pointer;}
@@ -1511,9 +1512,9 @@ const PROGRAMS = {
      and white; gold is the accent so it reads on the black portal. Add
      photo:"logos/josh-wright.jpg" to WRIGHT26 once his headshot is in /logos. */
   "KNIGHTS26": { name:"Tuscaloosa Academy Knights Football", school:"Tuscaloosa Academy", conf:"AHSAA", st:"AL", p:"#FFC72C", x:"#0B2545", logo:"logos/tuscaloosa-academy.png",
-                 tag:"InHome High School", tier:"hs" },
+                 tag:"InHome High School", tier:"hs", sports:["MBB","WBB","BSB","SB","VB","TF"] },
   "WRIGHT26": { name:"Tuscaloosa Academy Knights Football", school:"Tuscaloosa Academy", conf:"AHSAA", st:"AL", p:"#FFC72C", x:"#0B2545", logo:"logos/tuscaloosa-academy.png",
-                tag:"InHome High School", tier:"hs",
+                tag:"InHome High School", tier:"hs", sports:["MBB","WBB","BSB","SB","VB","TF"],
                 board:"KNIGHTS26", holder:"Josh Wright", title:"Head Coach" },
 
   /* ---------- NFL ----------
@@ -1865,6 +1866,55 @@ let REQUESTED = null;        // program's requested prospect board, loaded on de
 let REQ_SPLIT_ROLES = true;  // split a position by the board's roles (X / Z / H)
 let REQ_ROLE = '';           // 'WR|X' narrows the board to one role
 let REQUESTED_ERR = null;
+/* ---------- MULTISPORT (high school) ----------
+   A school entry with sports:[...] gets a sport switcher on its roster.
+   Football is the school's plain code; every other sport is its own
+   board under the same code plus a suffix (KNIGHTS26-MBB), so rosters,
+   prospect lists and the PDF stay separate per sport. To give a sport
+   coach a personal code that opens on his sport, add sport:"MBB" to it.
+   Football-only views (offer tracker, parent resources, NCAA football
+   calendar, offer tape) are hidden while another sport is showing. */
+const SPORT_LABELS = { MBB:'Boys Basketball', WBB:'Girls Basketball', BSB:'Baseball', SB:'Softball', VB:'Volleyball', TF:'Track & Field' };
+const SPORT_POS = {
+  MBB:['PG','SG','G','SF','PF','F','C'], WBB:['PG','SG','G','SF','PF','F','C'],
+  BSB:['P','RHP','LHP','C','1B','2B','SS','3B','IF','LF','CF','RF','OF','UTIL','DH'],
+  SB:['P','RHP','LHP','C','1B','2B','SS','3B','IF','LF','CF','RF','OF','UTIL','DP'],
+  VB:['S','OH','OPP','RS','MB','MH','L','DS'],
+  TF:['SPRINTS','100','200','400','HURDLES','MID','800','DIST','1600','3200','RELAY','JUMPS','LJ','TJ','HJ','PV','THROWS','SP','DISC','JAV']
+};
+let SPORT = '';               // '' = football, else a SPORT_LABELS key
+let SPORTS_AVAIL = [];        // sports this school runs on the portal
+let BASE_CODE = '';           // the school's football board code
+let BASE_NAME = '';           // the school's display name, football form
+const sportLabel = () => SPORT ? SPORT_LABELS[SPORT] : 'Football';
+function setSport(k){
+  if(k === SPORT) return;
+  SPORT = k || '';
+  PROGRAM_CODE = SPORT ? BASE_CODE + '-' + SPORT : BASE_CODE;
+  REQUESTED = null; REQUESTED_ERR = null; HS_TAB = 'roster'; REQ_ROLE = '';
+  if(currentView !== 'requested') currentView = 'requested';
+  paintSportName();
+  renderCurrentView();
+  renderHomeTicker();
+}
+function paintSportName(){
+  const el = document.getElementById('coverProg'); if(!el || !BASE_NAME) return;
+  const nm = SPORT ? BASE_NAME.replace(/\s*Football\s*$/i, '') + ' ' + SPORT_LABELS[SPORT] : BASE_NAME;
+  const img = el.querySelector('img, span');
+  el.innerHTML = (img ? img.outerHTML : '') + esc(nm);
+}
+function sportBarHTML(){
+  if(!isHS() || !SPORTS_AVAIL.length) return '';
+  return '<div class="req-roles sport-bar">'
+    + [''].concat(SPORTS_AVAIL).map(function(k){
+        return '<button type="button" class="req-chip' + (SPORT===k ? ' on' : '') + '" data-sport="' + k + '">' + esc(k ? SPORT_LABELS[k] : 'Football') + '</button>';
+      }).join('')
+    + '</div>';
+}
+document.addEventListener('click', function(e){
+  const b = e.target.closest && e.target.closest('[data-sport]');
+  if(b){ setSport(b.dataset.sport); }
+});
 /* Who is signed in. Set from the coach record when a personal code is
    used, so profile views are logged under his name. */
 let SESSION_CODE = '';
@@ -1998,6 +2048,7 @@ function renderHomeTicker(){
   if(!host) return;
   /* A high school's tape is the state offer market, not production. */
   if(isHS()){
+    if(SPORT){ host.innerHTML = ''; return; }   // the offer tape is football
     if(STATE_OFFERS === null){ host.innerHTML = ''; loadStateOffers().then(renderHomeTicker); return; }
     host.innerHTML = offerTapeHTML();
     wireTicker(host, []);
@@ -2042,6 +2093,11 @@ async function openPortal(prog){
   /* A personal code (one coach's own login) reads the program's board. */
   if(prog.board) PROGRAM_CODE = prog.board;
   if(!PROGRAM_CODE) PROGRAM_CODE = SESSION_CODE;
+  BASE_CODE = PROGRAM_CODE; BASE_NAME = prog.name;
+  SPORTS_AVAIL = (prog.sports || []).filter(function(k){ return SPORT_LABELS[k]; });
+  SPORT = (prog.sport && SPORT_LABELS[prog.sport]) ? prog.sport : '';
+  if(SPORT){ PROGRAM_CODE = BASE_CODE + '-' + SPORT; if(SPORTS_AVAIL.indexOf(SPORT) < 0) SPORTS_AVAIL.push(SPORT); }
+  paintSportName();
   renderViewer();
   REQUESTED = null; REQUESTED_ERR = null;
   /* An NFL scout has no prospect board with us; the market is the product. */
@@ -3219,16 +3275,18 @@ function reportIndexFor(reportId){
 function renderRequestedView(){
   const host = document.getElementById('viewHost');
   if(REQUESTED === null){
-    host.innerHTML = '<div class="empty">Loading your prospect board...</div>';
+    host.innerHTML = sportBarHTML() + '<div class="empty">Loading your ' + (isHS() ? sportLabel().toLowerCase() + ' roster' : 'prospect board') + '...</div>';
     loadRequested().then(function(){ if(currentView==='requested') renderCurrentView(); });
     return;
   }
   if(REQUESTED_ERR){
-    host.innerHTML = '<div class="empty">Could not load your prospect board.<br><span style="font-size:12px;color:#666">' + esc(REQUESTED_ERR) + '</span></div>';
+    host.innerHTML = sportBarHTML() + '<div class="empty">Could not load your prospect board.<br><span style="font-size:12px;color:#666">' + esc(REQUESTED_ERR) + '</span></div>';
     return;
   }
   if(!REQUESTED.length){
-    host.innerHTML = '<div class="empty">No prospects on your board yet.<br><span style="font-size:12px;color:#666">Send InHome a list and it will appear here with scouting status.</span></div>';
+    host.innerHTML = sportBarHTML() + (isHS()
+      ? '<div class="empty">No ' + esc(sportLabel().toLowerCase()) + ' roster on the portal yet.<br><span style="font-size:12px;color:#666">Send InHome the ' + esc(sportLabel().toLowerCase()) + ' roster (a MaxPreps print or a spreadsheet works) with <b>Update our roster</b> and it will appear here.</span></div>'
+      : '<div class="empty">No prospects on your board yet.<br><span style="font-size:12px;color:#666">Send InHome a list and it will appear here with scouting status.</span></div>');
     return;
   }
 
@@ -3237,7 +3295,7 @@ function renderRequestedView(){
   let pool = REQUESTED;
   if(isHS()){
     const nPros = REQUESTED.filter(function(x){ return x.isProspect; }).length;
-    hsTabs = '<div class="req-roles hs-tabs">'
+    hsTabs = sportBarHTML() + '<div class="req-roles hs-tabs">'
       + '<button type="button" class="req-chip' + (HS_TAB==='roster' ? ' on' : '') + '" data-hstab="roster">Roster<span class="req-chip-n">' + REQUESTED.length + '</span></button>'
       + '<button type="button" class="req-chip' + (HS_TAB==='prospects' ? ' on' : '') + '" data-hstab="prospects">Prospects<span class="req-chip-n">' + nPros + '</span></button>'
       + (HS_TAB==='prospects' && nPros
@@ -3277,14 +3335,15 @@ function renderRequestedView(){
   const shown = REQ_ROLE ? pool.filter(function(x){ return (x.position||'ATH')+'|'+roleOf(x) === REQ_ROLE; }) : pool;
   const byPos = {};
   shown.forEach(function(x){
-    const pos = x.position || 'ATH';
+    const pos = x.position || (SPORT ? 'Roster' : 'ATH');
     const r = roleOf(x);
     const k = (splitOn && r && roles[pos] && roles[pos].size > 1) ? pos + ' \u00b7 ' + r : pos;
     (byPos[k] = byPos[k] || []).push(x);
   });
   const order = Object.keys(byPos).sort(function(a,b){
     const pa = a.split(' \u00b7 ')[0], pb = b.split(' \u00b7 ')[0];
-    const ia = POS_ORDER.indexOf(pa), ib = POS_ORDER.indexOf(pb);
+    const ORD = SPORT ? (SPORT_POS[SPORT] || []) : POS_ORDER;
+    const ia = ORD.indexOf(pa), ib = ORD.indexOf(pb);
     return (ia<0?99:ia) - (ib<0?99:ib) || a.localeCompare(b);
   });
 
@@ -4297,7 +4356,7 @@ function sendRequest(kind){
   var who  = REQ_PROSPECT || (document.getElementById('reqWho') ? document.getElementById('reqWho').value.trim() : '');
   var msg  = (document.getElementById('reqMsg')  || {}).value || '';
   var from = (document.getElementById('reqFrom') || {}).value || '';
-  var program = PROGRAM_LABEL || 'Program';
+  var program = (PROGRAM_LABEL || 'Program') + (SPORT ? ' ' + SPORT_LABELS[SPORT] : '');
 
   var subject = 'InHome request: ' + t.label + (who ? ' - ' + who : '') + ' (' + program + ')';
   var body =
@@ -4359,6 +4418,8 @@ function renderSidePanel(){
 
   var recN = recCount();
   var repN = REPORTS.filter(function(r){ return ((r.raw&&r.raw.eisReps)||[]).length; }).length;
+  /* Those counts are football scouting reports; hide them on another sport. */
+  document.getElementById('sideStats').style.display = SPORT ? 'none' : '';
   document.getElementById('sideStats').innerHTML =
       '<div class="side-stat"><div class="v">' + REPORTS.length + '</div><div class="k">Evaluated</div></div>'
     + '<div class="side-stat"><div class="v">' + recN + '</div><div class="k">For you</div></div>'
@@ -4368,7 +4429,7 @@ function renderSidePanel(){
   var chip = document.getElementById('ncaaChip');
   if(chip){
     chip.innerHTML = isNFL() ? '' : ncaaChipHTML();
-    var calSec = chip.closest('.side-sec'); if(calSec) calSec.style.display = isNFL() ? 'none' : '';
+    var calSec = chip.closest('.side-sec'); if(calSec) calSec.style.display = (isNFL() || SPORT) ? 'none' : '';
   }
   document.querySelectorAll('.side-nav').forEach(function(b){
     b.classList.toggle('on', b.dataset.view === currentView);
@@ -4389,7 +4450,7 @@ function renderSidePanel(){
   document.querySelectorAll('.side-nav[data-view="board"], .vtab[data-view="board"], .side-nav[data-view="market"], .vtab[data-view="market"], .side-nav[data-view="map"], .vtab[data-view="map"]')
     .forEach(function(b){ b.style.display = isHS() ? 'none' : ''; });
   if(isHS()) document.querySelectorAll('.side-nav[data-view="requested"], .vtab[data-view="requested"]').forEach(function(b){ b.textContent = 'Our Prospects'; });
-  document.querySelectorAll('.hs-only').forEach(function(b){ b.style.display = isHS() ? '' : 'none'; });
+  document.querySelectorAll('.hs-only').forEach(function(b){ b.style.display = (isHS() && !SPORT) ? '' : 'none'; });
   document.querySelectorAll('.hs-req').forEach(function(b){ b.style.display = isHS() ? '' : 'none'; });
   document.querySelectorAll('.col-req').forEach(function(b){ b.style.display = isHS() ? 'none' : ''; });
   if(isHS()) document.querySelectorAll('.coll-only').forEach(function(b){ b.style.display = 'none'; });
