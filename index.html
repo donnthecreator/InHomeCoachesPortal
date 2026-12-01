@@ -375,6 +375,10 @@
   .ts-h .ts-sub{font-family:'Inter',sans-serif; font-weight:500; font-size:11px; color:#888; letter-spacing:0;}
   .ts-grid{margin-top:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:10px;}
   .ts-card{background:#1E1E1E; border:1px solid #2A2A2A; border-radius:12px; padding:12px 13px;}
+  .ts-card-hd{display:flex; align-items:center; gap:10px;}
+  .ts-face{width:46px; height:46px; border-radius:50%; object-fit:cover; object-position:50% 20%; flex:0 0 46px;
+    background:#262626; color:#999; display:inline-flex; align-items:center; justify-content:center; font-size:14px; font-weight:700;}
+  .ts-card-id{min-width:0;}
   .ts-card-name{font-family:'Anton',sans-serif; font-weight:700; font-size:15px; line-height:1.1;}
   .ts-card-name a{color:inherit; text-decoration:none;}
   .ts-card-name a:hover{color:var(--accent);}
@@ -3795,7 +3799,7 @@ function foldLeaders(rows){
   (rows || []).forEach(function(r){
     const id = r.athleteId || (r.athleteFirstName + ' ' + r.athleteLastName);
     const b = by.get(id) || { athleteId:r.athleteId, name:((r.athleteFirstName||'')+' '+(r.athleteLastName||'')).trim(),
-      positions:r.athletePositions || [], classYear:r.athleteClassYear || null, url:r.athleteStatsUrl || '', stats:[] };
+      positions:r.athletePositions || [], classYear:r.athleteClassYear || null, url:r.athleteStatsUrl || '', photo:r.athletePhotoUrl || '', stats:[] };
     b.stats.push({ name:r.statName, header:r.statHeader, value:r.statValue, rank:r.currentRank, context:r.contextName, leaderboardUrl:r.leaderboardCanonicalUrl || '' });
     by.set(id, b);
   });
@@ -3820,6 +3824,17 @@ async function loadTeamStats(){
       updated: new Date().toISOString()
     };
     TEAM_STATS_CODE = code; TEAM_STATS_ERR = null;
+    /* Headshots: the InHome photo on the roster wins, MaxPreps' is the
+       fallback. Matched on letters-only name so "JonMichael" and
+       "Jonmichael" are the same kid. */
+    try{
+      const board = (REQUESTED && REQUESTED.length) ? REQUESTED
+        : ((await fetch(LIVE_URL.replace(/\/list-reports$/, '/list-program-prospects') + '?program=' + encodeURIComponent(code)).then(r => r.json())).board || []);
+      const key = n => String(n || '').toLowerCase().replace(/[^a-z]/g, '');
+      const shots = {};
+      board.forEach(function(b){ if(b.headshotUrl) shots[key(b.prospect)] = b.headshotUrl; });
+      TEAM_STATS.leaders.forEach(function(l){ l.photo = shots[key(l.name)] || l.photo || ''; });
+    }catch(e){ /* photos are optional */ }
   }catch(err){
     TEAM_STATS = null; TEAM_STATS_ERR = err.message;
   }
@@ -3864,9 +3879,14 @@ function renderStatsView(){
       const top = leadStat(l) || {};
       const other = (l.stats || []).filter(function(s){ return s !== top; }).slice(0, 3);
       const cls = l.classYear ? ({12:'Sr',11:'Jr',10:'So',9:'Fr'}[l.classYear] || ('Class of ' + l.classYear)) : '';
+      const ini = (l.name || '').split(/\s+/).map(function(w){ return w[0] || ''; }).join('').slice(0,2).toUpperCase();
       return '<div class="ts-card">'
+        + '<div class="ts-card-hd">'
+        + (l.photo ? '<img class="ts-face" src="' + esc(l.photo) + '" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=ts-face>' + ini + '</span>\'">' : '<span class="ts-face">' + esc(ini) + '</span>')
+        + '<div class="ts-card-id">'
         + '<div class="ts-card-name">' + (l.url ? '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.name) + '</a>' : esc(l.name)) + '</div>'
         + '<div class="ts-card-meta">' + esc(cls) + (l.positions && l.positions.length ? ' \u00b7 ' + esc(l.positions.join(', ')) : '') + '</div>'
+        + '</div></div>'
         + (top.value ? '<div class="ts-card-top"><span class="ts-val">' + esc(top.value) + '</span> <span class="ts-hdr">' + esc(top.header || '') + '</span>'
             + '<div class="ts-card-stat">' + esc(top.name || '') + (top.rank ? ' \u00b7 #' + top.rank + (top.context ? ' in ' + esc(top.context) : '') : '') + '</div></div>' : '')
         + (other.length ? '<div class="ts-card-list">' + other.map(function(s){ return '<div><span class="ts-row-k">' + esc(s.name) + '</span><span class="ts-row-v">' + esc(s.value) + ' ' + esc(s.header || '') + (s.rank ? ' <span class="ts-row-rk">#' + s.rank + '</span>' : '') + '</span></div>'; }).join('') + '</div>' : '')
