@@ -228,6 +228,12 @@
   .flag.review{background:#FBEFD6; color:#8A6100;}
 
   /* ---------- MODAL ---------- */
+  .phil-body{padding:18px 22px 24px; font:400 14.5px/1.55 'Inter',system-ui,sans-serif; color:inherit;}
+  .phil-h{font-weight:700; font-size:13px; letter-spacing:.02em; color:var(--accent); margin:18px 0 6px; padding-top:12px; border-top:1px solid rgba(128,128,128,.25);}
+  .phil-h:first-of-type{border-top:none; padding-top:0;}
+  .phil-li{padding:5px 0 5px 16px; position:relative;}
+  .phil-li:before{content:''; position:absolute; left:2px; top:13px; width:6px; height:6px; border-radius:50%; background:var(--accent);}
+  .phil-src{font-size:12px; opacity:.65;}
   .overlay{position:fixed; inset:0; background:rgba(6,13,46,.55); backdrop-filter:blur(2px); display:none;
       align-items:flex-start; justify-content:center; padding:20px; z-index:50; overflow-y:auto;}
   .overlay.open{display:flex;}
@@ -1037,6 +1043,11 @@ body.lightmode .m-score{background:#F4F5F8; border-bottom-color:#DFE3EC;}
       <button class="side-nav hs-only" data-view="resources" style="display:none">Parent Resources</button>
     </div>
 
+    <div class="side-sec" id="philSec" style="display:none">
+      <div class="side-h">Your Profile</div>
+      <button class="side-act" onclick="openPhilosophy()">Recruiting philosophy</button>
+    </div>
+
     <div class="side-sec">
       <div class="side-h">Filter</div>
       <button class="rec-filter hidden" id="recFilterBtn" onclick="toggleRecFilter()"></button>
@@ -1393,6 +1404,7 @@ const PROGRAMS = {
      the code the prospect board is stored under. */
   "SWINNEY26": { name:"Samford Football", school:"Samford", conf:"FCS", st:"AL", p:"#003A70", x:"#C8102E", i:"2535", tag:"InHome Recruiting Data", board:"SAMFORD26", holder:"Drew Swinney" },
   "STILLMAN26": { name:"Stillman Football", school:"Stillman", conf:"NAIA", st:"AL", p:"#002D62", x:"#C5A24A", logo:"logos/stillman.png", tag:"InHome Recruiting Data" },
+  "HAYDE26": { name:"Stillman Football", school:"Stillman", conf:"NAIA", st:"AL", p:"#002D62", x:"#C5A24A", logo:"logos/stillman.png", tag:"InHome Recruiting Data", board:"STILLMAN26", holder:"Michael Hayde", title:"Recruiting Coordinator" },
   "KEATON26": { name:"Stillman Football", school:"Stillman", conf:"NAIA", st:"AL", p:"#002D62", x:"#C5A24A", logo:"logos/stillman.png", tag:"InHome Recruiting Data", board:"STILLMAN26", holder:"Teddy Keaton", title:"Head Coach", photo:"logos/teddy-keaton.jpg" },
   "BAMA26": { name:"Alabama", school:"Alabama", conf:"SEC", st:"AL", p:"#9E1B32", x:"#828A8F", i:"333", tag:"InHome Recruiting Data" },
   "ARK26": { name:"Arkansas", school:"Arkansas", conf:"SEC", st:"AR", p:"#9D2235", x:"#FFFFFF", i:"8", tag:"InHome Recruiting Data" },
@@ -1984,7 +1996,8 @@ async function lookupCoach(code){
 function progFromCoach(c){
   const school = c.school || (c.program && c.program.name) || 'Program';
   let base = null;
-  for(var k in PROGRAMS){ var p = PROGRAMS[k]; if(!p.board && ((p.school||'').toLowerCase() === school.toLowerCase() || (p.name||'').toLowerCase() === school.toLowerCase())){ base = p; break; } }
+  var norm = function(x){ return String(x||'').toLowerCase().replace(/\b(college|university|football|the)\b/g,'').replace(/[^a-z0-9]/g,''); };
+  for(var k in PROGRAMS){ var p = PROGRAMS[k]; if(!p.board && (norm(p.school) === norm(school) || norm(p.name) === norm(school))){ base = p; break; } }
   const pr = c.program || {};
   return Object.assign({}, base || { name: pr.name || school, school: school, conf: pr.conference || '', st: '', p: pr.color || '#111111', x: '#FFFFFF', i: pr.logoId || '', tag: 'InHome Recruiting Data' },
                        { board: c.boardCode || (base ? Object.keys(PROGRAMS).find(k => PROGRAMS[k] === base) : ''), holder: c.name });
@@ -2031,6 +2044,29 @@ function renderViewer(){
   el.innerHTML = '<span class="cv-txt"><b>' + esc(VIEWER.name) + '</b>' + (VIEWER.title ? '<small>' + esc(VIEWER.title) + '</small>' : '') + '</span>'
     + (VIEWER.photoUrl ? '<img src="' + esc(VIEWER.photoUrl) + '" alt="">' : '<span class="cv-init">' + esc(ini) + '</span>');
   el.style.display = '';
+  var has = !!(VIEWER && VIEWER.philosophy);
+  el.style.cursor = has ? 'pointer' : '';
+  el.title = has ? 'Your recruiting philosophy' : '';
+  el.onclick = has ? openPhilosophy : null;
+  var sec = document.getElementById('philSec'); if(sec) sec.style.display = has ? '' : 'none';
+}
+function openPhilosophy(){
+  if(!VIEWER || !VIEWER.philosophy) return;
+  var modal = document.getElementById('modal');
+  var lines = String(VIEWER.philosophy).split('\n');
+  var body = lines.map(function(l){
+    var t = l.trim();
+    if(!t) return '';
+    if(/^[A-Z][A-Z \-]+$/.test(t)) return '<div class="phil-h">' + esc(t.charAt(0) + t.slice(1).toLowerCase()) + '</div>';
+    if(/^- /.test(t)) return '<div class="phil-li">' + esc(t.slice(2)) + '</div>';
+    return '<div class="phil-src">' + esc(t) + '</div>';
+  }).join('');
+  modal.innerHTML = '<div class="m-head"><button class="m-close" onclick="closeModal()" aria-label="Close">&times;</button>'
+    + '<div class="m-name">Recruiting philosophy</div>'
+    + '<div class="m-sub">' + esc(VIEWER.name) + (VIEWER.title ? ' &middot; ' + esc(VIEWER.title) : '') + '</div></div>'
+    + '<div class="phil-body">' + body + '</div>';
+  document.getElementById('overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
 }
 
 /* ------------------------------------------------------------------
