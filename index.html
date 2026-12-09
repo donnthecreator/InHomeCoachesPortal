@@ -836,6 +836,9 @@
   .wl-cols .bcard-meta{white-space:normal; font-size:12px; line-height:1.45; margin-top:4px;}
   .wl-st{font-size:12px; font-weight:700; margin-top:8px;}
   .wl-levels{margin:0 0 14px; flex-wrap:wrap;}
+  .wl-cols .bcard.wl-hasphoto{display:grid; grid-template-columns:64px 1fr; column-gap:12px; align-items:start;}
+  .wl-cols .bcard.wl-hasphoto > :not(.wl-photo){grid-column:2;}
+  .wl-photo{grid-column:1; grid-row:1 / span 6; width:64px; height:80px; object-fit:cover; border-radius:6px; display:block;}
   .wl-levels .bcol-n{margin-left:6px;}
 
   /* Role chips above the prospect board (X / Z / H) */
@@ -3457,7 +3460,9 @@ function renderWatchView(){
         + by[pos].map(function(x){
             const size = [x.height, x.weight ? x.weight + ' lbs' : ''].filter(Boolean).join(', ');
             const yrs = x.yearsLeft ? 'Years left: ' + x.yearsLeft : '';
-            return '<div class="bcard"><div class="bcard-name">' + esc(x.name) + '</div>'
+            return '<div class="bcard' + (x.photoUrl ? ' wl-hasphoto' : '') + '">'
+              + (x.photoUrl ? '<img class="wl-photo" src="' + esc(x.photoUrl) + '" alt="" loading="lazy" onerror="this.remove()">' : '')
+              + '<div class="bcard-name">' + esc(x.name) + '</div>'
               + '<div class="bcard-meta">' + (x.logoUrl ? '<img class="mk-logo" src="' + esc(x.logoUrl) + '" alt="" onerror="this.remove()">' : '')
               +   esc([x.school, x.conference].filter(Boolean).join(' \u00b7 ')) + '</div>'
               + (size || yrs ? '<div class="bcard-meta">' + esc([size, yrs].filter(Boolean).join(' \u00b7 ')) + '</div>' : '')
