@@ -2570,14 +2570,16 @@ let marketLevelFilter = '';   // '' = all, else one of MARKET_LEVELS
 /* Enrolled college players. Production tracking only: they never appear on
    a program's prospect board, carry no contact path, and their scouting
    report stays locked until the player has entered the transfer portal. */
-const COLLEGE_LEVELS = ['FBS','FCS','D2'];
+const COLLEGE_LEVELS = ['FBS','FCS','D2','D3','NAIA'];
 const MARKET_LEVELS = [
   {k:'',     label:'All'},
   {k:'HS',   label:'High School'},
   {k:'JUCO', label:'JUCO'},
   {k:'FBS',  label:'FBS'},
   {k:'FCS',  label:'FCS'},
-  {k:'D2',   label:'D2'}
+  {k:'D2',   label:'D2'},
+  {k:'D3',   label:'D3'},
+  {k:'NAIA', label:'NAIA'}
 ];
 const isCollegeLevel = (lv) => COLLEGE_LEVELS.includes(String(lv||''));
 /* True when the level filter is sitting on an enrolled-college view. */
@@ -3434,7 +3436,7 @@ const WATCH_STATUS = {
   portal:    'In the portal',
   committed: 'Committed elsewhere'
 };
-const WATCH_LEVELS = { G6:'Group of 6', D2:'D2', NAIA:'NAIA' };
+const WATCH_LEVELS = { G6:'Group of 6', D2:'D2', D3:'D3', NAIA:'NAIA' };
 let WATCH_TAB = '';
 document.addEventListener('click', function(e){
   const b = e.target.closest && e.target.closest('[data-wl-level]');
