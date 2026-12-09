@@ -821,6 +821,21 @@
   .bcard.req-pending{opacity:.62;}
   .bcard.req-pending:hover{border-color:#2A2A2A; opacity:.8;}
 
+  /* On a phone the tab row scrolls inside itself instead of widening the page */
+  .shell > *{min-width:0;}
+  .shell > .board{width:100%; box-sizing:border-box;}
+  body.lightmode .vtab.on, body.dark .vtab.on{color:var(--on-accent);}
+  .vtabs{max-width:100%; overflow-x:auto;}
+  .vtab{flex:0 0 auto; white-space:nowrap;}
+
+  /* Portal Watch List: the note needs to wrap, a board card truncates */
+  .wl-lead{font-size:13px; line-height:1.55; color:var(--mute); max-width:68ch; margin:0 0 16px;}
+  .wl-cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:12px; align-items:start;}
+  .wl-cols .bcol{flex:none; min-width:0;}
+  .wl-cols .bcard{display:block; cursor:default;}
+  .wl-cols .bcard-meta{white-space:normal; font-size:12px; line-height:1.45; margin-top:4px;}
+  .wl-st{font-size:12px; font-weight:700; margin-top:8px;}
+
   /* Role chips above the prospect board (X / Z / H) */
   .req-roles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
   .req-chip{font:600 12px/1 'Inter',system-ui,sans-serif;letter-spacing:.04em;padding:8px 12px;border-radius:999px;border:1px solid rgba(128,128,128,.35);background:transparent;color:inherit;cursor:pointer}
@@ -1047,6 +1062,7 @@ body.lightmode .m-score{background:#F4F5F8; border-bottom-color:#DFE3EC;}
       <div class="side-h">View</div>
       <button class="side-nav on" data-view="requested">Prospect Board</button>
       <button class="side-nav" data-view="board">Scout Recommended</button>
+      <button class="side-nav" data-view="watch" style="display:none">Portal Watch List</button>
       <button class="side-nav" data-view="market">Production Market</button>
       <button class="side-nav" data-view="map">Map</button>
       <button class="side-nav hs-only" data-view="offers" style="display:none">Offer Tracker</button>
@@ -1095,6 +1111,7 @@ body.lightmode .m-score{background:#F4F5F8; border-bottom-color:#DFE3EC;}
       <div class="vtabs">
         <button class="vtab on" data-view="requested">Prospect Board</button>
         <button class="vtab" data-view="board">Scout Recommended</button>
+        <button class="vtab" data-view="watch" style="display:none">Portal Watch List</button>
         <button class="vtab" data-view="market">Production Market</button>
         <button class="vtab" data-view="map">Map</button>
         <button class="vtab hs-only" data-view="offers" style="display:none">Offer Tracker</button>
@@ -2217,6 +2234,7 @@ async function openPortal(prog){
   paintSportName();
   renderViewer();
   REQUESTED = null; REQUESTED_ERR = null;
+  WATCH = [];   // never carry one program's watch list into the next sign-in
   /* An NFL scout has no prospect board with us; the market is the product. */
   if(isNFL()) currentView = 'market';
   loadOrder();
@@ -2224,6 +2242,7 @@ async function openPortal(prog){
   renderCurrentView();
   renderHomeTicker();
   window.scrollTo(0,0);
+  loadWatch().then(renderSidePanel);
 
   if(LIVE_URL){
     const live = await loadLiveReports();
@@ -2260,6 +2279,7 @@ function goHome(){
 
 function signOut(){
   SESSION_CODE = ''; VIEWER = null; renderViewer();
+  WATCH = []; if(currentView==='watch'){ currentView = 'requested'; document.getElementById('viewHost').innerHTML = ''; }
   document.getElementById('portal').classList.add('hidden');
   document.getElementById('gate').classList.remove('hidden');
   document.getElementById('codeInput').value = "";
@@ -3381,6 +3401,52 @@ async function loadRequested(){
     REQUESTED = [];
     REQUESTED_ERR = err.message;
   }
+}
+
+/* ==================================================================
+   PORTAL WATCH LIST
+   Players InHome is tracking for this program ahead of the transfer
+   portal. Public information only; a report is never attached here. The
+   tab is hidden until the program's list has someone on it.
+================================================================== */
+const WATCH_URL = LIVE_URL.replace(/\/list-reports$/, '/list-program-watchlist');
+let WATCH = [];
+async function loadWatch(){
+  const code = PROGRAM_CODE;
+  WATCH = [];
+  if(!code || isHS() || isNFL()) return;
+  try{
+    const res = await fetch(WATCH_URL + '?program=' + encodeURIComponent(code), { cache:'no-store' });
+    if(!res.ok) return;
+    const data = await res.json();
+    if(code === PROGRAM_CODE) WATCH = data.players || [];   // ignore a reply for a session that has ended
+  }catch(err){ /* tab stays hidden */ }
+}
+function hasWatch(){ return WATCH.length > 0 && !isHS() && !isNFL(); }
+const WATCH_STATUS = {
+  watch:     'Not in the portal. No contact.',
+  announced: 'Plans to enter. No contact until he is in the portal.',
+  portal:    'In the portal',
+  committed: 'Committed elsewhere'
+};
+function renderWatchView(){
+  const host = document.getElementById('viewHost');
+  const by = {};
+  WATCH.forEach(function(x){ const k = x.position || 'ATH'; (by[k] = by[k] || []).push(x); });
+  host.innerHTML = '<p class="wl-lead">Players InHome is tracking for you ahead of the transfer portal, from public information. InHome\'s full evaluation follows once a player is in the portal.</p>'
+    + '<div class="wl-cols">' + Object.keys(by).sort().map(function(pos){
+      return '<div class="bcol"><div class="bcol-head">' + esc(pos) + '<span class="bcol-n">' + by[pos].length + '</span></div>'
+        + by[pos].map(function(x){
+            const size = [x.height, x.weight ? x.weight + ' lbs' : ''].filter(Boolean).join(', ');
+            const yrs = x.yearsLeft ? 'Years left: ' + x.yearsLeft : '';
+            return '<div class="bcard"><div class="bcard-name">' + esc(x.name) + '</div>'
+              + '<div class="bcard-meta">' + (x.logoUrl ? '<img class="mk-logo" src="' + esc(x.logoUrl) + '" alt="" onerror="this.remove()">' : '')
+              +   esc([x.school, x.conference].filter(Boolean).join(' \u00b7 ')) + '</div>'
+              + (size || yrs ? '<div class="bcard-meta">' + esc([size, yrs].filter(Boolean).join(' \u00b7 ')) + '</div>' : '')
+              + (x.note ? '<div class="bcard-meta">' + esc(x.note) + '</div>' : '')
+              + '<div class="wl-st">' + (WATCH_STATUS[x.status] || WATCH_STATUS.watch) + '</div></div>';
+          }).join('') + '</div>';
+    }).join('') + '</div>';
 }
 
 function reportIndexFor(reportId){
@@ -4805,6 +4871,7 @@ function renderSidePanel(){
      recommendations, no national production market, no map of everyone. */
   document.querySelectorAll('.side-nav[data-view="board"], .vtab[data-view="board"], .side-nav[data-view="market"], .vtab[data-view="market"], .side-nav[data-view="map"], .vtab[data-view="map"]')
     .forEach(function(b){ b.style.display = isHS() ? 'none' : ''; });
+  document.querySelectorAll('.side-nav[data-view="watch"], .vtab[data-view="watch"]').forEach(function(b){ b.style.display = hasWatch() ? '' : 'none'; });
   if(isHS()) document.querySelectorAll('.side-nav[data-view="requested"], .vtab[data-view="requested"]').forEach(function(b){ b.textContent = 'Our Prospects'; });
   document.querySelectorAll('.hs-only').forEach(function(b){ b.style.display = (isHS() && !SPORT) ? '' : 'none'; });
   document.querySelectorAll('.side-nav[data-view="resources"], .vtab[data-view="resources"]').forEach(function(b){ b.style.display = hasParentResources() ? '' : 'none'; });
@@ -4862,12 +4929,14 @@ function renderRecFilter(){
 }
 
 function renderCurrentView(){
+  if(currentView==='watch' && !hasWatch()) currentView = 'requested';
   renderClassFilter();
   renderRecFilter();
   renderSidePanel();
   const shown = REPORTS.filter(function(r){ return matchesClass(r) && matchesRec(r); }).length;
   document.getElementById('boardCnt').textContent =
-    currentView==='resources' ? 'Send to a parent in one tap'
+    currentView==='watch' ? WATCH.length + ' on your watch list'
+    : currentView==='resources' ? 'Send to a parent in one tap'
     : currentView==='offers' ? (STATE_OFFERS ? STATE_OFFERS.players.length + ' players with offers' : 'Loading...')
     : currentView==='stats' ? (TEAM_STATS ? (TEAM_STATS.sport || 'Season') + ' stats from MaxPreps' : 'Loading...')
     : (currentView==='requested' && isHS()) ? (REQUESTED ? REQUESTED.length + ' on the roster · ' + REQUESTED.filter(function(x){return x.isProspect;}).length + ' prospects' : 'Loading...')
@@ -4881,6 +4950,7 @@ function renderCurrentView(){
   if(currentView==='map') renderMapView();
   else if(currentView==='market') renderMarketView();
   else if(currentView==='requested') renderRequestedView();
+  else if(currentView==='watch') renderWatchView();
   else if(currentView==='resources') renderResourcesView();
   else if(currentView==='offers') renderOffersView();
   else if(currentView==='stats') renderStatsView();
@@ -5553,7 +5623,7 @@ document.getElementById('refreshBtn').addEventListener('click', async (e)=>{
   REQUESTED = null; REQUESTED_ERR = null;
   PERF = null; PERF_ERR = null;
   MAP_PINS = null;
-  await loadLiveReports();
+  await Promise.all([loadLiveReports(), loadWatch()]);
   renderCurrentView();      // the active view re-fetches its own feed now that it is null
   renderHomeTicker();
   b.disabled = false; b.textContent = 'Refresh';
