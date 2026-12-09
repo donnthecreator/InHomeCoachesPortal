@@ -835,6 +835,8 @@
   .wl-cols .bcard{display:block; cursor:default;}
   .wl-cols .bcard-meta{white-space:normal; font-size:12px; line-height:1.45; margin-top:4px;}
   .wl-st{font-size:12px; font-weight:700; margin-top:8px;}
+  .wl-levels{margin:0 0 14px; flex-wrap:wrap;}
+  .wl-levels .bcol-n{margin-left:6px;}
 
   /* Role chips above the prospect board (X / Z / H) */
   .req-roles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px}
@@ -3413,7 +3415,7 @@ const WATCH_URL = LIVE_URL.replace(/\/list-reports$/, '/list-program-watchlist')
 let WATCH = [];
 async function loadWatch(){
   const code = PROGRAM_CODE;
-  WATCH = [];
+  WATCH = []; WATCH_TAB = '';
   if(!code || isHS() || isNFL()) return;
   try{
     const res = await fetch(WATCH_URL + '?program=' + encodeURIComponent(code), { cache:'no-store' });
@@ -3429,11 +3431,27 @@ const WATCH_STATUS = {
   portal:    'In the portal',
   committed: 'Committed elsewhere'
 };
+const WATCH_LEVELS = { G6:'Group of 6', D2:'D2', NAIA:'NAIA' };
+let WATCH_TAB = '';
+document.addEventListener('click', function(e){
+  const b = e.target.closest && e.target.closest('[data-wl-level]');
+  if(b){ WATCH_TAB = b.dataset.wlLevel; renderWatchView(); }
+});
 function renderWatchView(){
   const host = document.getElementById('viewHost');
+  const lv = function(x){ return WATCH_LEVELS[x.level] ? x.level : 'G6'; };
+  const count = function(k){ return WATCH.filter(function(x){ return lv(x) === k; }).length; };
+  if(!WATCH_LEVELS[WATCH_TAB]) WATCH_TAB = Object.keys(WATCH_LEVELS).filter(count)[0] || 'G6';
+  const tabs = '<div class="req-roles wl-levels" role="group" aria-label="Level">'
+    + Object.keys(WATCH_LEVELS).map(function(k){
+        return '<button type="button" class="req-chip' + (k===WATCH_TAB ? ' on' : '') + '" aria-pressed="' + (k===WATCH_TAB) + '" data-wl-level="' + k + '">' + WATCH_LEVELS[k] + ' <span class="bcol-n">' + count(k) + '</span></button>';
+      }).join('') + '</div>';
+  const list = WATCH.filter(function(x){ return lv(x) === WATCH_TAB; });
   const by = {};
-  WATCH.forEach(function(x){ const k = x.position || 'ATH'; (by[k] = by[k] || []).push(x); });
+  list.forEach(function(x){ const k = x.position || 'ATH'; (by[k] = by[k] || []).push(x); });
   host.innerHTML = '<p class="wl-lead">Players InHome is tracking for you ahead of the transfer portal, from public information. InHome\'s full evaluation follows once a player is in the portal.</p>'
+    + tabs
+    + (list.length ? '' : '<div class="empty">No ' + WATCH_LEVELS[WATCH_TAB] + ' players on your list yet.</div>')
     + '<div class="wl-cols">' + Object.keys(by).sort().map(function(pos){
       return '<div class="bcol"><div class="bcol-head">' + esc(pos) + '<span class="bcol-n">' + by[pos].length + '</span></div>'
         + by[pos].map(function(x){
